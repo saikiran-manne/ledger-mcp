@@ -13,6 +13,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    StringConstraints,
     model_validator,
 )
 
@@ -119,6 +120,44 @@ Month = Annotated[
 class CurrencySummary(BaseModel):
     total: Decimal
     by_category: dict[Category, Decimal]
+
+
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class LineItemIn(BaseModel):
+    description: ShortText
+    quantity: Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
+    unit_price: NonNegativeMoney
+
+
+class LineItemOut(LineItemIn):
+    line_total: Decimal
+
+
+class InvoiceStatus(StrEnum):
+    OPEN = "open"
+    OVERDUE = "overdue"
+
+
+class InvoiceStatusFilter(StrEnum):
+    OPEN = "open"
+    OVERDUE = "overdue"
+    ALL = "all"
+
+
+class InvoiceOut(BaseModel):
+    id: int
+    number: str
+    client: str
+    currency: str
+    line_items: list[LineItemOut]
+    total: Decimal
+    issue_date: dt.date
+    due_date: dt.date
+    status: InvoiceStatus = Field(
+        description="Derived from due_date: 'open' until the due date, 'overdue' after it."
+    )
 
 
 class MonthlySummary(BaseModel):

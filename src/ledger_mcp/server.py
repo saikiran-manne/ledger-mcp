@@ -1,6 +1,8 @@
-"""FastMCP server: thin tool wrappers over ``LedgerService``."""
+"""FastMCP server: thin tool wrappers over ``LedgerService``.
 
-from __future__ import annotations
+No ``from __future__ import annotations`` here: tool signatures are built inside a closure
+and must be evaluated eagerly so FastMCP can derive their JSON schemas.
+"""
 
 import datetime as dt
 from typing import Annotated
@@ -15,10 +17,13 @@ from ledger_mcp.schemas import (
     ExpenseFilter,
     ExpenseList,
     ExpenseOut,
+    InvoiceOut,
+    LineItemIn,
     Month,
     MonthlySummary,
     NonNegativeMoney,
     PositiveMoney,
+    ShortText,
 )
 from ledger_mcp.services import Clock, LedgerService
 
@@ -28,7 +33,9 @@ INSTRUCTIONS = (
 )
 
 
-def create_server(db: Database, today: Clock = dt.date.today) -> FastMCP:
+def create_server(
+    db: Database, *, today: Clock = dt.date.today, default_currency: str = "EUR"
+) -> FastMCP:
     service = LedgerService(db, today=today)
     mcp: FastMCP = FastMCP(name="ledger-mcp", instructions=INSTRUCTIONS, mask_error_details=True)
 
@@ -70,5 +77,20 @@ def create_server(db: Database, today: Clock = dt.date.today) -> FastMCP:
     def monthly_summary(month: Month) -> MonthlySummary:
         """Total spending for one calendar month, broken down by category within each currency."""
         return service.monthly_summary(month)
+
+    @mcp.tool
+    def create_invoice(
+        client: Annotated[ShortText, Field(description="Client name.")],
+        line_items: Annotated[list[LineItemIn], Field(min_length=1, max_length=50)],
+        due_date: Annotated[dt.date, Field(description="YYYY-MM-DD, today or later.")],
+        currency: Annotated[
+            CurrencyCode | None, Field(description=f"Defaults to {default_currency}.")
+        ] = None,
+    ) -> InvoiceOut:
+        """Create an invoice for a client.
+
+        Each line total is quantity x unit_price, rounded half-up to cents.
+        """
+        return service.create_invoice(client, line_items, due_date, currency or default_currency)
 
     return mcp

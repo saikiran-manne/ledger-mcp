@@ -6,23 +6,28 @@ import calendar
 import datetime as dt
 from collections import defaultdict
 from collections.abc import Callable
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select
 
 from ledger_mcp.db import Database
 from ledger_mcp.errors import LedgerError
-from ledger_mcp.models import Expense
+from ledger_mcp.models import Expense, Invoice, InvoiceLineItem
 from ledger_mcp.schemas import (
     Category,
     CurrencySummary,
     ExpenseFilter,
     ExpenseList,
     ExpenseOut,
+    InvoiceOut,
+    InvoiceStatus,
+    LineItemIn,
+    LineItemOut,
     MonthlySummary,
 )
 
 Clock = Callable[[], dt.date]
+CENT = Decimal("0.01")
 
 
 class LedgerService:
@@ -90,3 +95,61 @@ class LedgerService:
             for currency, by_cat in sorted(totals.items())
         }
         return MonthlySummary(month=month, expense_count=count, currencies=currencies)
+
+    # -- invoices ---------------------------------------------------------------------------
+
+    def create_invoice(
+        self,
+        client: str,
+        line_items: list[LineItemIn],
+        due_date: dt.date,
+        currency: str,
+    ) -> InvoiceOut:
+        today = self._today()
+        if due_date < today:
+            raise LedgerError(f"due_date: {due_date.isoformat()} is before today ({today})")
+        invoice = Invoice(
+            client=client,
+            currency=currency,
+            issue_date=today,
+            due_date=due_date,
+            line_items=[
+                InvoiceLineItem(
+                    position=i,
+                    description=item.description,
+                    quantity=item.quantity,
+                    unit_price=item.unit_price,
+                )
+                for i, item in enumerate(line_items)
+            ],
+        )
+        with self._db.session() as session:
+            session.add(invoice)
+            session.flush()
+            invoice.number = f"INV-{invoice.id:04d}"
+            session.flush()
+            return self._invoice_out(invoice, today)
+
+    @staticmethod
+    def _invoice_out(invoice: Invoice, today: dt.date) -> InvoiceOut:
+        items = [
+            LineItemOut(
+                description=li.description,
+                quantity=li.quantity,
+                unit_price=li.unit_price,
+                line_total=(li.quantity * li.unit_price).quantize(CENT, rounding=ROUND_HALF_UP),
+            )
+            for li in invoice.line_items
+        ]
+        status = InvoiceStatus.OVERDUE if invoice.due_date < today else InvoiceStatus.OPEN
+        return InvoiceOut(
+            id=invoice.id,
+            number=invoice.number or "",
+            client=invoice.client,
+            currency=invoice.currency,
+            line_items=items,
+            total=sum((li.line_total for li in items), Decimal("0.00")),
+            issue_date=invoice.issue_date,
+            due_date=invoice.due_date,
+            status=status,
+        )
