@@ -43,6 +43,7 @@ ignore = ["S101"]  # assert is fine in tests
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]  # hard-coded test tokens
+"tests/test_validation.py" = ["E501"]  # one validation case per line reads best
 
 [tool.mypy]
 python_version = "3.12"

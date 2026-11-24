@@ -11,6 +11,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ledger_mcp.db import Database
+from ledger_mcp.errors import ErrorMappingMiddleware
 from ledger_mcp.schemas import (
     Category,
     CurrencyCode,
@@ -40,6 +41,7 @@ def create_server(
 ) -> FastMCP:
     service = LedgerService(db, today=today)
     mcp: FastMCP = FastMCP(name="ledger-mcp", instructions=INSTRUCTIONS, mask_error_details=True)
+    mcp.add_middleware(ErrorMappingMiddleware())
 
     @mcp.tool
     def add_expense(

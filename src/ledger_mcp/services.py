@@ -12,7 +12,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from ledger_mcp.db import Database
-from ledger_mcp.errors import LedgerError
 from ledger_mcp.models import Expense, Invoice, InvoiceLineItem
 from ledger_mcp.schemas import (
     Category,
@@ -31,6 +30,10 @@ from ledger_mcp.schemas import (
 
 Clock = Callable[[], dt.date]
 CENT = Decimal("0.01")
+
+
+class LedgerError(Exception):
+    """A business-rule violation. The message is safe to show to the model as is."""
 
 
 class LedgerService:

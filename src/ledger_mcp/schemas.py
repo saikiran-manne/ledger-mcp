@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
@@ -42,8 +43,11 @@ def _check_currency(value: str) -> str:
 CurrencyCode = Annotated[
     str,
     BeforeValidator(_normalise_code),
-    Field(min_length=3, max_length=3, description="ISO-4217 currency code, e.g. EUR or USD."),
     AfterValidator(_check_currency),
+    Field(
+        description="ISO-4217 currency code, e.g. EUR or USD.",
+        json_schema_extra={"minLength": 3, "maxLength": 3},
+    ),
 ]
 
 PositiveMoney = Annotated[
@@ -106,13 +110,23 @@ class ExpenseList(BaseModel):
     count: int
 
 
+_MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
+
+
+def _check_month(value: str) -> str:
+    value = value.strip()
+    if not re.fullmatch(_MONTH_PATTERN, value):
+        raise ValueError(f"expected format YYYY-MM (e.g. 2026-03), got {value!r}")
+    return value
+
+
 Month = Annotated[
     str,
-    BeforeValidator(lambda v: v.strip() if isinstance(v, str) else v),
+    AfterValidator(_check_month),
     Field(
-        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
         description="Calendar month in YYYY-MM format, e.g. 2026-03.",
         examples=["2026-03"],
+        json_schema_extra={"pattern": _MONTH_PATTERN},
     ),
 ]
 
