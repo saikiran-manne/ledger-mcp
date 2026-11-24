@@ -17,7 +17,9 @@ from ledger_mcp.schemas import (
     ExpenseFilter,
     ExpenseList,
     ExpenseOut,
+    InvoiceList,
     InvoiceOut,
+    InvoiceStatusFilter,
     LineItemIn,
     Month,
     MonthlySummary,
@@ -92,5 +94,15 @@ def create_server(
         Each line total is quantity x unit_price, rounded half-up to cents.
         """
         return service.create_invoice(client, line_items, due_date, currency or default_currency)
+
+    @mcp.tool
+    def list_invoices(
+        status: Annotated[
+            InvoiceStatusFilter,
+            Field(description="'open' (due today or later), 'overdue' (past due) or 'all'."),
+        ] = InvoiceStatusFilter.ALL,
+    ) -> InvoiceList:
+        """List invoices by derived status, ordered by due date."""
+        return service.list_invoices(status)
 
     return mcp

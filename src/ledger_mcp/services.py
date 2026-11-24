@@ -9,6 +9,7 @@ from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from ledger_mcp.db import Database
 from ledger_mcp.errors import LedgerError
@@ -19,8 +20,10 @@ from ledger_mcp.schemas import (
     ExpenseFilter,
     ExpenseList,
     ExpenseOut,
+    InvoiceList,
     InvoiceOut,
     InvoiceStatus,
+    InvoiceStatusFilter,
     LineItemIn,
     LineItemOut,
     MonthlySummary,
@@ -129,6 +132,18 @@ class LedgerService:
             invoice.number = f"INV-{invoice.id:04d}"
             session.flush()
             return self._invoice_out(invoice, today)
+
+    def list_invoices(self, status: InvoiceStatusFilter = InvoiceStatusFilter.ALL) -> InvoiceList:
+        today = self._today()
+        stmt = select(Invoice).options(selectinload(Invoice.line_items))
+        if status is InvoiceStatusFilter.OPEN:
+            stmt = stmt.where(Invoice.due_date >= today)
+        elif status is InvoiceStatusFilter.OVERDUE:
+            stmt = stmt.where(Invoice.due_date < today)
+        stmt = stmt.order_by(Invoice.due_date, Invoice.id)
+        with self._db.session() as session:
+            items = [self._invoice_out(inv, today) for inv in session.scalars(stmt)]
+        return InvoiceList(items=items, count=len(items))
 
     @staticmethod
     def _invoice_out(invoice: Invoice, today: dt.date) -> InvoiceOut:

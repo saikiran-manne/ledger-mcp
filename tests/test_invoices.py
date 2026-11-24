@@ -7,8 +7,9 @@ import pytest
 from fastmcp import Client
 from pydantic import ValidationError
 
+from ledger_mcp.db import Database
 from ledger_mcp.errors import LedgerError
-from ledger_mcp.schemas import InvoiceOut, InvoiceStatus, LineItemIn
+from ledger_mcp.schemas import InvoiceOut, InvoiceStatus, InvoiceStatusFilter, LineItemIn
 from ledger_mcp.services import LedgerService
 from tests.conftest import TODAY
 
@@ -84,3 +85,52 @@ class TestCreateInvoice:
         assert data["currency"] == "EUR"
         assert data["total"] == "800.00"
         assert data["status"] == "open"
+
+
+class TestListInvoices:
+    @pytest.fixture
+    def clock(self) -> list[dt.date]:
+        return [TODAY]
+
+    @pytest.fixture
+    def timed(self, db: Database, clock: list[dt.date]) -> LedgerService:
+        return LedgerService(db, today=lambda: clock[0])
+
+    def test_empty(self, service: LedgerService) -> None:
+        result = service.list_invoices()
+        assert (result.items, result.count) == ([], 0)
+
+    def test_status_is_derived_from_due_date(
+        self, timed: LedgerService, clock: list[dt.date]
+    ) -> None:
+        due_yesterday = _create(timed, due=TODAY, client="Due yesterday")
+        due_today = _create(timed, due=TODAY + dt.timedelta(days=1), client="Due today")
+        due_later = _create(timed, due=TODAY + dt.timedelta(days=10), client="Due later")
+        clock[0] = TODAY + dt.timedelta(days=1)  # time passes
+
+        def numbers(status: InvoiceStatusFilter) -> list[str]:
+            return [i.number for i in timed.list_invoices(status).items]
+
+        assert numbers(InvoiceStatusFilter.OVERDUE) == [due_yesterday.number]
+        assert numbers(InvoiceStatusFilter.OPEN) == [due_today.number, due_later.number]
+        assert numbers(InvoiceStatusFilter.ALL) == [
+            due_yesterday.number,
+            due_today.number,
+            due_later.number,
+        ]
+        statuses = {i.client: i.status for i in timed.list_invoices().items}
+        assert statuses == {
+            "Due yesterday": InvoiceStatus.OVERDUE,
+            "Due today": InvoiceStatus.OPEN,
+            "Due later": InvoiceStatus.OPEN,
+        }
+
+    def test_line_items_are_loaded(self, service: LedgerService) -> None:
+        _create(service, [_item("a"), _item("b")])
+        listed = service.list_invoices().items[0]
+        assert [li.description for li in listed.line_items] == ["a", "b"]
+        assert listed.total == Decimal("200.00")
+
+    async def test_via_mcp_client(self, client: Client) -> None:  # type: ignore[type-arg]
+        result = await client.call_tool("list_invoices", {"status": "overdue"})
+        assert result.structured_content == {"items": [], "count": 0}

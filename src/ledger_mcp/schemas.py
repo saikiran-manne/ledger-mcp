@@ -160,6 +160,11 @@ class InvoiceOut(BaseModel):
     )
 
 
+class InvoiceList(BaseModel):
+    items: list[InvoiceOut]
+    count: int
+
+
 class MonthlySummary(BaseModel):
     month: str
     expense_count: int
