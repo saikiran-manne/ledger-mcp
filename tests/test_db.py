@@ -55,3 +55,8 @@ def test_settings_read_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.default_currency == "USD"
     assert settings.auth_token is not None
     assert settings.auth_token.get_secret_value() == "secret"
+
+
+def test_blank_auth_token_counts_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LEDGER_AUTH_TOKEN", "  ")
+    assert Settings().auth_token is None
