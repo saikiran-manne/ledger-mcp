@@ -9,7 +9,10 @@ from typing import Annotated
 
 from fastmcp import FastMCP
 from pydantic import Field
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
 
+from ledger_mcp.auth import BearerAuthMiddleware
 from ledger_mcp.db import Database
 from ledger_mcp.errors import ErrorMappingMiddleware
 from ledger_mcp.schemas import (
@@ -108,3 +111,11 @@ def create_server(
         return service.list_invoices(status)
 
     return mcp
+
+
+def create_http_app(mcp: FastMCP, token: str) -> Starlette:
+    """Streamable-HTTP app at ``/mcp``, protected by a static bearer token."""
+    app: Starlette = mcp.http_app(
+        path="/mcp", middleware=[Middleware(BearerAuthMiddleware, token=token)]
+    )
+    return app

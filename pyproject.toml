@@ -60,7 +60,10 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers"
 # Upstream deprecation inside fastmcp's optional auth dependency; not actionable here.
-filterwarnings = ["ignore::authlib.deprecate.AuthlibDeprecationWarning"]
+filterwarnings = [
+    "ignore::authlib.deprecate.AuthlibDeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
 
 [tool.coverage.run]
 source = ["ledger_mcp"]
