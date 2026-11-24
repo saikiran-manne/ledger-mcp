@@ -15,6 +15,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -50,9 +51,18 @@ CurrencyCode = Annotated[
     ),
 ]
 
+_CENT = Decimal("0.01")
+
+
+def _to_cents(value: Decimal) -> Decimal:
+    """Normalise to exactly two decimal places (exact, since at most 2 are allowed)."""
+    return value.quantize(_CENT)
+
+
 PositiveMoney = Annotated[
     Decimal,
     Field(gt=0, max_digits=12, decimal_places=2, description="Amount > 0, max 2 decimals."),
+    AfterValidator(_to_cents),
 ]
 
 
@@ -80,8 +90,16 @@ class ExpenseOut(_Out):
     note: str | None
     created_at: dt.datetime
 
+    @field_validator("created_at")
+    @classmethod
+    def _assume_utc(cls, value: dt.datetime) -> dt.datetime:
+        # Timestamps are written in UTC; SQLite returns them without tzinfo.
+        return value if value.tzinfo else value.replace(tzinfo=dt.UTC)
 
-NonNegativeMoney = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+
+NonNegativeMoney = Annotated[
+    Decimal, Field(ge=0, max_digits=12, decimal_places=2), AfterValidator(_to_cents)
+]
 
 
 class ExpenseFilter(BaseModel):
@@ -141,7 +159,9 @@ ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 class LineItemIn(BaseModel):
     description: ShortText
-    quantity: Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
+    quantity: Annotated[
+        Decimal, Field(gt=0, max_digits=10, decimal_places=2), AfterValidator(_to_cents)
+    ]
     unit_price: NonNegativeMoney
 
 

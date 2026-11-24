@@ -134,3 +134,20 @@ class TestListInvoices:
     async def test_via_mcp_client(self, client: Client) -> None:  # type: ignore[type-arg]
         result = await client.call_tool("list_invoices", {"status": "overdue"})
         assert result.structured_content == {"items": [], "count": 0}
+
+
+async def test_create_and_list_return_identical_invoice(
+    client: Client,  # type: ignore[type-arg]
+) -> None:
+    args = {
+        "client": "Acme Studio",
+        "line_items": [{"description": "Design", "quantity": 10, "unit_price": 80}],
+        "due_date": "2026-04-14",
+    }
+    created = (await client.call_tool("create_invoice", args)).structured_content
+    listed = (await client.call_tool("list_invoices", {})).structured_content
+    assert created is not None
+    assert listed is not None
+    assert listed["items"] == [created]
+    assert created["line_items"][0]["quantity"] == "10.00"
+    assert created["line_items"][0]["unit_price"] == "80.00"

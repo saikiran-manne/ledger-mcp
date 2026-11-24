@@ -56,6 +56,19 @@ class TestAddExpense:
         assert data["category"] == "software"
         assert data["note"] is None
 
+    async def test_write_and_read_return_identical_expense(
+        self,
+        client: Client,  # type: ignore[type-arg]
+    ) -> None:
+        args = {"amount": 49, "currency": "USD", "category": "software", "date": "2026-03-02"}
+        added = (await client.call_tool("add_expense", args)).structured_content
+        listed = (await client.call_tool("list_expenses", {})).structured_content
+        assert added is not None
+        assert listed is not None
+        assert listed["items"] == [added]
+        assert added["amount"] == "49.00"
+        assert added["created_at"].endswith("Z")
+
     async def test_tool_schema_is_typed(self, client: Client) -> None:  # type: ignore[type-arg]
         tools = {t.name: t for t in await client.list_tools()}
         schema = tools["add_expense"].inputSchema
