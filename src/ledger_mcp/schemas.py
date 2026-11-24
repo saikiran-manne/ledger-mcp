@@ -103,3 +103,27 @@ class ExpenseFilter(BaseModel):
 class ExpenseList(BaseModel):
     items: list[ExpenseOut]
     count: int
+
+
+Month = Annotated[
+    str,
+    BeforeValidator(lambda v: v.strip() if isinstance(v, str) else v),
+    Field(
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+        description="Calendar month in YYYY-MM format, e.g. 2026-03.",
+        examples=["2026-03"],
+    ),
+]
+
+
+class CurrencySummary(BaseModel):
+    total: Decimal
+    by_category: dict[Category, Decimal]
+
+
+class MonthlySummary(BaseModel):
+    month: str
+    expense_count: int
+    currencies: dict[str, CurrencySummary] = Field(
+        description="Totals per currency. Amounts are never converted between currencies."
+    )

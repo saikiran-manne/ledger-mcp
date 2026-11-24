@@ -15,6 +15,8 @@ from ledger_mcp.schemas import (
     ExpenseFilter,
     ExpenseList,
     ExpenseOut,
+    Month,
+    MonthlySummary,
     NonNegativeMoney,
     PositiveMoney,
 )
@@ -63,5 +65,10 @@ def create_server(db: Database, today: Clock = dt.date.today) -> FastMCP:
             limit=limit,
         )
         return service.list_expenses(filters)
+
+    @mcp.tool
+    def monthly_summary(month: Month) -> MonthlySummary:
+        """Total spending for one calendar month, broken down by category within each currency."""
+        return service.monthly_summary(month)
 
     return mcp
