@@ -9,7 +9,15 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ledger_mcp.db import Database
-from ledger_mcp.schemas import Category, CurrencyCode, ExpenseOut, PositiveMoney
+from ledger_mcp.schemas import (
+    Category,
+    CurrencyCode,
+    ExpenseFilter,
+    ExpenseList,
+    ExpenseOut,
+    NonNegativeMoney,
+    PositiveMoney,
+)
 from ledger_mcp.services import Clock, LedgerService
 
 INSTRUCTIONS = (
@@ -32,5 +40,28 @@ def create_server(db: Database, today: Clock = dt.date.today) -> FastMCP:
     ) -> ExpenseOut:
         """Record a single expense."""
         return service.add_expense(amount, currency, category, date, note)
+
+    @mcp.tool
+    def list_expenses(
+        start_date: Annotated[dt.date | None, Field(description="Inclusive, YYYY-MM-DD.")] = None,
+        end_date: Annotated[dt.date | None, Field(description="Inclusive, YYYY-MM-DD.")] = None,
+        category: Category | None = None,
+        min_amount: Annotated[NonNegativeMoney | None, Field(description="Inclusive.")] = None,
+        max_amount: Annotated[NonNegativeMoney | None, Field(description="Inclusive.")] = None,
+        limit: Annotated[int, Field(ge=1, le=500, description="Max rows returned.")] = 100,
+    ) -> ExpenseList:
+        """List expenses, newest first, optionally filtered by date range, category and amount.
+
+        Amount filters compare the raw amount and do not convert between currencies.
+        """
+        filters = ExpenseFilter(
+            start_date=start_date,
+            end_date=end_date,
+            category=category,
+            min_amount=min_amount,
+            max_amount=max_amount,
+            limit=limit,
+        )
+        return service.list_expenses(filters)
 
     return mcp

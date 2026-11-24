@@ -5,9 +5,16 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 # ISO-4217 codes accepted by the server (a fixed, commonly used subset).
 SUPPORTED_CURRENCIES: frozenset[str] = frozenset(
@@ -67,3 +74,32 @@ class ExpenseOut(_Out):
     date: dt.date
     note: str | None
     created_at: dt.datetime
+
+
+NonNegativeMoney = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+
+
+class ExpenseFilter(BaseModel):
+    start_date: dt.date | None = None
+    end_date: dt.date | None = None
+    category: Category | None = None
+    min_amount: NonNegativeMoney | None = None
+    max_amount: NonNegativeMoney | None = None
+    limit: Annotated[int, Field(ge=1, le=500)] = 100
+
+    @model_validator(mode="after")
+    def _check_ranges(self) -> Self:
+        if self.start_date and self.end_date and self.start_date > self.end_date:
+            raise ValueError("start_date must be on or before end_date")
+        if (
+            self.min_amount is not None
+            and self.max_amount is not None
+            and self.min_amount > self.max_amount
+        ):
+            raise ValueError("min_amount must be less than or equal to max_amount")
+        return self
+
+
+class ExpenseList(BaseModel):
+    items: list[ExpenseOut]
+    count: int

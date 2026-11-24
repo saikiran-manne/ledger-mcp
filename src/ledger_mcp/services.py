@@ -6,10 +6,12 @@ import datetime as dt
 from collections.abc import Callable
 from decimal import Decimal
 
+from sqlalchemy import select
+
 from ledger_mcp.db import Database
 from ledger_mcp.errors import LedgerError
 from ledger_mcp.models import Expense
-from ledger_mcp.schemas import Category, ExpenseOut
+from ledger_mcp.schemas import Category, ExpenseFilter, ExpenseList, ExpenseOut
 
 Clock = Callable[[], dt.date]
 
@@ -40,3 +42,20 @@ class LedgerService:
             session.add(expense)
             session.flush()
             return ExpenseOut.model_validate(expense)
+
+    def list_expenses(self, filters: ExpenseFilter) -> ExpenseList:
+        stmt = select(Expense)
+        if filters.start_date is not None:
+            stmt = stmt.where(Expense.date >= filters.start_date)
+        if filters.end_date is not None:
+            stmt = stmt.where(Expense.date <= filters.end_date)
+        if filters.category is not None:
+            stmt = stmt.where(Expense.category == filters.category.value)
+        if filters.min_amount is not None:
+            stmt = stmt.where(Expense.amount >= filters.min_amount)
+        if filters.max_amount is not None:
+            stmt = stmt.where(Expense.amount <= filters.max_amount)
+        stmt = stmt.order_by(Expense.date.desc(), Expense.id.desc()).limit(filters.limit)
+        with self._db.session() as session:
+            items = [ExpenseOut.model_validate(e) for e in session.scalars(stmt)]
+        return ExpenseList(items=items, count=len(items))
