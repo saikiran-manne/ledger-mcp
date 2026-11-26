@@ -219,7 +219,8 @@ uv run mypy src                # strict
 
 The tests cover every tool through the real MCP client (in memory), the business rules
 directly, a parametrised suite of invalid inputs for every tool (asserting no tracebacks or
-internals leak), and HTTP auth. CI runs lint, type checks and tests on every push.
+internals leak), and HTTP auth. CI runs lint, type checks and tests on every push, and also
+builds the Docker image and smoke-tests it over stdio and over HTTP with bearer auth.
 
 ```
 src/ledger_mcp/   __main__.py  auth.py  config.py  db.py  errors.py

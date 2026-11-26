@@ -43,3 +43,49 @@ jobs:
           name: coverage-xml
           path: coverage.xml
           if-no-files-found: ignore
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ledger-mcp:ci
+      TOKEN: ci-token
+      INIT: >-
+        {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+        "capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t "$IMAGE" .
+
+      - name: Smoke test (stdio)
+        run: |
+          out=$(echo "$INIT" | timeout 60 docker run -i --rm "$IMAGE")
+          echo "$out"
+          echo "$out" | grep -q '"name":"ledger-mcp"'
+
+      - name: Smoke test (HTTP refuses to start without a token)
+        run: |
+          if docker run --rm -e LEDGER_TRANSPORT=http "$IMAGE"; then
+            echo "expected a non-zero exit without LEDGER_AUTH_TOKEN"; exit 1
+          fi
+
+      - name: Smoke test (HTTP + bearer auth)
+        run: |
+          docker run -d --name ledger -p 8000:8000 \
+            -e LEDGER_TRANSPORT=http -e LEDGER_AUTH_TOKEN="$TOKEN" "$IMAGE"
+          for _ in $(seq 1 30); do
+            curl -s -o /dev/null http://localhost:8000/mcp && break
+            sleep 1
+          done
+          post() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/mcp \
+              -H 'Content-Type: application/json' \
+              -H 'Accept: application/json, text/event-stream' "$@" -d "$INIT"
+          }
+          test "$(post)" = 401
+          test "$(post -H 'Authorization: Bearer wrong')" = 401
+          test "$(post -H "Authorization: Bearer $TOKEN")" = 200
+
+      - name: Container logs
+        if: always()
+        run: docker logs ledger 2>&1 || true
