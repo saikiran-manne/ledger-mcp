@@ -1,6 +1,6 @@
 # ledger-mcp
 
-[![CI](https://github.com/OWNER/ledger-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/ledger-mcp/actions/workflows/ci.yml)
+[![CI](https://github.com/saikiran-manne/ledger-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/saikiran-manne/ledger-mcp/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -50,7 +50,7 @@ sees a stack trace.
 Requires Python 3.12. [uv](https://docs.astral.sh/uv/) is recommended.
 
 ```bash
-git clone https://github.com/OWNER/ledger-mcp.git
+git clone https://github.com/saikiran-manne/ledger-mcp.git
 cd ledger-mcp
 uv sync                 # creates .venv with runtime + dev dependencies
 uv run ledger-mcp       # starts the server on stdio
